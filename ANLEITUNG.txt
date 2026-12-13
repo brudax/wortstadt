@@ -1,0 +1,46 @@
+Claras Wortstadt – Version 1.0.1: Installation und Bedienung
+
+INSTALLATION
+1. Neues GitHub-Repository anlegen, z. B. "wortstadt" (eigenes Repository, nicht zum Rechenstar,
+   zu Words of the week oder zur Testseite legen).
+2. Alle Dateien aus diesem Ordner hochladen (außer dieser Anleitung):
+   index.html, sw.js, manifest.webmanifest, icon.svg, icon-180.png, icon-192.png, icon-512.png
+3. Settings → Pages → Branch "main", Ordner "/ (root)" → Save. Nach 1–2 Minuten erreichbar unter
+   https://<benutzername>.github.io/wortstadt/
+4. Auf dem iPad in Safari öffnen → Teilen → Zum Home-Bildschirm. Danach immer über das Icon starten
+   (nur dann bleiben Fortschritt und Aufnahmen zusammen und die App läuft offline).
+5. Die Testseite (Repository "wortstadt-test") kann danach weg; ihr Icon vom Home-Bildschirm löschen.
+
+ELTERNBEREICH
+- Zahnrad oben rechts 1,5 Sekunden gedrückt halten. Beim ersten Mal eine 4-stellige PIN festlegen.
+- "Einstellungen": Name eintragen ("Claras Wortstadt"), Sprechtempo, Satzzeichen mitsprechen (an),
+  eigene Aufnahmen bevorzugen (an), Preis für Vier gewinnt (Standard 3 Sterne).
+- "Einsprechen": für jede Wortgruppe und jedes Übungswort "Aufnehmen" → sprechen → nochmal tippen.
+  Satzzeichen mitsprechen ("… in ihr Wohnzimmer Punkt"). ▶ = anhören, 🤖 = Computerstimme zum Vergleich.
+  Was eingesprochen ist, ersetzt Anna; der Rest bleibt Anna.
+  Ganz unten: Silbenfassung jedes Wortes für die Silbentrommel ("Fa – mi – li – en", deutlich getrennt).
+  Die Bögen leuchten im Takt der Aufnahme.
+- "Text der Woche": Neuer Text jeden Mittwoch. Foto in der Fotos-App öffnen, Text markieren
+  (Live Text) → Kopieren → einfügen → Weiter. Dann Titel/Datum prüfen, Absatz wählen, Wortgruppen
+  (eine pro Zeile) korrigieren und Übungswörter antippen → Speichern. Der neue Text wird "aktuell".
+  "Der Weihnachtsbaum" (Diktat 16.12.) ist schon drin.
+- "Fortschritt": Lernkartei, Silben korrigieren (z. B. "Fa-mi-li-en"), letzte Übungen, häufige Fehlerwörter.
+- "Daten": Sicherung exportieren/importieren (Aufnahmen sind nicht in der Sicherung enthalten).
+
+WOCHENABLAUF (Vorschlag)
+Mi  Diktat in der Schule, neuer Text eintragen und einsprechen
+Do  Abschreiben nach Plan (App führt: lesen, merken, abdecken, auf Papier schreiben, vergleichen)
+Fr–So  Text anhören, Wörter üben, Silbentrommel, Satzdiktat (je 10–15 Minuten)
+Mo  Papierdiktat "Übungsdiktat": App liest vor, danach tippt ein Erwachsener die falschen Wörter an;
+    sie landen automatisch bei "Wörter üben"
+Di  Papierdiktat "Generalprobe"
+
+BELOHNUNG
+Sterne gibt es nur in dieser App (Anhören 1 pro Tag, Abschreiben 2, Wörter 2, Trommel 1, Satzdiktat 3,
+Papierdiktat 3, +1 ab 90 % richtig). Ein Spiel Vier gewinnt kostet 3 Sterne. Die Stadt zeigt pro Text
+ein Haus, jedes Fenster ist ein Wort und leuchtet heller, je öfter es an verschiedenen Tagen
+richtig geschrieben wurde.
+
+TECHNIK
+Speicher: localStorage "wortstadt.v1", Aufnahmen in IndexedDB "wortstadt-audio".
+Bei Änderungen an index.html in sw.js VERSION hochzählen (wortstadt-app-1.0.1 → -1.0.2).

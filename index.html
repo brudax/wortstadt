@@ -135,7 +135,7 @@ th{color:var(--muted);font-weight:600}
 
 <script>
 'use strict';
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.0.1';
 const STORE_KEY = 'wortstadt.v1';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
@@ -212,6 +212,11 @@ const ADB = (() => {
 })();
 const recKeyG = (wid, i) => `${wid}|g|${i}`;
 const recKeyW = (wid, w) => `${wid}|w|${w}`;
+const recKeyS = (wid, w) => `${wid}|s|${w}`; // Silbenfassung eines Wortes
+// Liste vorhandener Aufnahmen im Speicher halten: so kann sofort (noch im Fingertipp) entschieden werden, ob Anna sprechen muss – iOS erlaubt Sprache nur direkt nach einer Berührung.
+let recKeys = new Set();
+const refreshRecKeys = () => ADB.keys().then(k => { recKeys = new Set(k || []); });
+refreshRecKeys();
 
 /* =========================================================
    3. Sprache: Stimme + Aufnahmen
@@ -219,22 +224,29 @@ const recKeyW = (wid, w) => `${wid}|w|${w}`;
 const synth = window.speechSynthesis;
 let voice = null, audioEl = null;
 function pickVoice(){ if(!synth) return; const v = synth.getVoices().filter(v => /^de([-_]|$)/i.test(v.lang)); voice = v.find(x => /de[-_]DE/i.test(x.lang)) || v[0] || null; }
+function unlockSpeech(){ if(!synth || unlockSpeech.done) return; unlockSpeech.done = true; try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; if(voice) u.voice = voice; synth.speak(u); } catch(e){} }
+document.addEventListener('pointerdown', unlockSpeech, { capture: true, once: true });
+document.addEventListener('touchend', unlockSpeech, { capture: true, once: true });
 if(synth){ pickVoice(); if(synth.addEventListener) synth.addEventListener('voiceschanged', pickVoice); setTimeout(pickVoice, 800); }
 function stopAudio(){ if(synth) synth.cancel(); if(audioEl){ audioEl.pause(); } }
 function speak(text, rate){
   return new Promise(res => {
     if(!synth){ res(); return; }
-    stopAudio();
+    if(audioEl) audioEl.pause();
+    const busy = synth.speaking || synth.pending;
+    if(busy) synth.cancel();
     const u = new SpeechSynthesisUtterance(text);
+    speak.last = u; // Referenz halten, sonst feuert iOS onend manchmal nie
     if(voice){ u.voice = voice; u.lang = voice.lang; } else u.lang = 'de-DE';
     u.rate = rate || data.settings.rate || 0.6;
     u.onend = () => res(); u.onerror = () => res();
-    synth.speak(u);
+    if(busy) setTimeout(() => synth.speak(u), 60); else synth.speak(u);
     setTimeout(res, 15000);
   });
 }
+const hasRec = key => data.settings.useRec && recKeys.has(key);
 async function playRec(key){
-  if(!data.settings.useRec) return false;
+  if(!hasRec(key)) return false;
   const blob = await ADB.get(key); if(!blob) return false;
   stopAudio();
   if(audioEl && audioEl.src) URL.revokeObjectURL(audioEl.src);
@@ -245,8 +257,9 @@ function spokenGroup(g){
   if(!data.settings.speakPunct) return g;
   return g.replace(/\s*([,.?!:;])/g, (m, p) => ' ' + CONTENT.punctWords[p] + ' ').replace(/\s+/g,' ').trim();
 }
-async function sayGroup(week, i, rate){ if(!week || !week.groups[i]) return; const ok = await playRec(recKeyG(week.id, i)); if(!ok) await speak(spokenGroup(week.groups[i]), rate); }
-async function sayWord(w, rate){ const wk = data.kartei[w] ? data.kartei[w].week : (curWeek() && curWeek().id); const ok = wk ? await playRec(recKeyW(wk, w)) : false; if(!ok) await speak(w, rate || Math.min(0.8, (data.settings.rate||0.6)+0.1)); }
+async function sayGroup(week, i, rate){ if(!week || !week.groups[i]) return; const k = recKeyG(week.id, i); if(!hasRec(k) || !(await playRec(k))) await speak(spokenGroup(week.groups[i]), rate); }
+const wordWeek = w => data.kartei[w] ? data.kartei[w].week : (curWeek() && curWeek().id);
+async function sayWord(w, rate){ if(!w) return; const k = recKeyW(wordWeek(w), w); if(!hasRec(k) || !(await playRec(k))) await speak(w, rate || Math.min(0.8, (data.settings.rate||0.6)+0.1)); }
 let actx = null;
 function beep(f, d){ if(!data.settings.sound) return; try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); const o = actx.createOscillator(), g = actx.createGain(); o.type='sine'; o.frequency.value=f||140; g.gain.setValueAtTime(.4, actx.currentTime); g.gain.exponentialRampToValueAtTime(.001, actx.currentTime+(d||.25)); o.connect(g).connect(actx.destination); o.start(); o.stop(actx.currentTime+(d||.25)+.01); } catch(e){} }
 
@@ -638,8 +651,9 @@ RENDER.words = () => {
 /* ---------- Silbentrommel ---------- */
 RENDER.drum = () => {
   const wk = curWeek(); if(!wk) return go('home');
-  const pool = weekWords(wk.id).map(k => k.w).concat(suggestWords(wk.use.map(u => wk.paras[u]).join(' '), 20));
-  const list = shuffle([...new Set(pool)].filter(w => syllables(w).length >= 1)).slice(0, 8);
+  const own = shuffle(weekWords(wk.id).map(k => k.w));
+  const extra = own.length >= 6 ? [] : shuffle(suggestWords(wk.use.map(u => wk.paras[u]).join(' '), 20));
+  const list = [...new Set(own.concat(extra))].slice(0, 8);
   let i = 0, taps = 0, ok = 0, shown = false;
   function draw(){
     if(i >= list.length){ const r = finishUnit('drum', list.length, ok); main.innerHTML = resultCard('Getrommelt!', list.length, ok, r.c); return; }
@@ -656,9 +670,15 @@ RENDER.drum = () => {
       $('#dd').addEventListener('pointerdown', e => { e.preventDefault(); taps++; beep(140,.25); $('.dots').textContent = '●'.repeat(taps); });
       $('#df').addEventListener('click', async () => {
         if(!taps) return; shown = true; if(taps === s.length) ok++; draw();
-        // Silbenbögen nacheinander aufleuchten, Wort langsam vorlesen
-        sayWord(w, 0.45);
-        for(let j=0;j<s.length;j++){ const el = $(`#dw .syl[data-j="${j}"]`); if(!el) break; el.classList.add('hl'); beep(140,.2); await new Promise(r => setTimeout(r, 450)); el.classList.remove('hl'); }
+        // Silbenbögen nacheinander aufleuchten: mit eingesprochener Silbenfassung im Takt der Aufnahme, sonst Wort langsam + Trommelschlag
+        const sk = recKeyS(wordWeek(w), w);
+        let step = 450, withRec = false;
+        if(hasRec(sk)){
+          withRec = true; playRec(sk);
+          for(let t=0;t<10 && !(audioEl && isFinite(audioEl.duration) && audioEl.duration > 0);t++) await new Promise(r => setTimeout(r, 50));
+          if(audioEl && isFinite(audioEl.duration) && audioEl.duration > 0) step = Math.max(300, Math.min(1200, audioEl.duration * 1000 / s.length));
+        } else sayWord(w, 0.45);
+        for(let j=0;j<s.length;j++){ const el = $(`#dw .syl[data-j="${j}"]`); if(!el) break; el.classList.add('hl'); if(!withRec) beep(140,.2); await new Promise(r => setTimeout(r, step)); el.classList.remove('hl'); }
       });
       $('#dr').addEventListener('click', () => { taps = 0; draw(); });
     } else $('#dn').addEventListener('click', () => { i++; taps = 0; shown = false; draw(); sayWord(list[i] || ''); });
@@ -943,12 +963,14 @@ function pickMime(){ const c = ['audio/mp4','audio/webm;codecs=opus','audio/webm
 PTAB.rec = async () => {
   const wk = curWeek(), el = $('#pt'); if(!wk){ el.innerHTML = '<div class="card">Noch kein Text.</div>'; return; }
   const items = wk.groups.map((g,i) => ({ key: recKeyG(wk.id, i), label: g, say: spokenGroup(g) }))
-    .concat(weekWords(wk.id).map(k => ({ key: recKeyW(wk.id, k.w), label: k.w, say: k.w })));
-  const keys = new Set(await ADB.keys());
+    .concat(weekWords(wk.id).map(k => ({ key: recKeyW(wk.id, k.w), label: k.w, say: k.w })))
+    .concat(weekWords(wk.id).map(k => ({ key: recKeyS(wk.id, k.w), label: syllables(k.w).join(' – '), say: syllables(k.w).join(', '), syl: true })));
+  await refreshRecKeys(); const keys = recKeys;
+  const firstSyl = items.findIndex(it => it.syl);
   el.innerHTML = `<div class="card"><h2>Einsprechen: ${esc(wk.title)}</h2>
-    <p class="muted">Optional. Eingesprochene Teile ersetzen die Computerstimme. Satzzeichen bitte mitsprechen („… Wohnzimmer Punkt“). Ohne Aufnahme spricht Anna.</p>
+    <p class="muted">Optional. Eingesprochene Teile ersetzen die Computerstimme. Satzzeichen bitte mitsprechen („… Wohnzimmer Punkt“). Ohne Aufnahme spricht Anna. Silben ändern: Fortschritt → Silben.</p>
     ${!window.MediaRecorder ? '<p class="muted">Aufnahme wird auf diesem Gerät nicht unterstützt.</p>' : ''}
-    ${items.map((it, i) => `<div class="rec"><span class="t">${i === wk.groups.length ? '<b>Wörter:</b> ' : ''}${esc(it.label)}</span><span class="st">${keys.has(it.key) ? '✓' : '–'}</span>
+    ${items.map((it, i) => `<div class="rec"><span class="t">${i === wk.groups.length ? '<b>Wörter:</b> ' : ''}${i === firstSyl ? '<b>Silben (für die Trommel, deutlich getrennt sprechen):</b> ' : ''}${esc(it.label)}</span><span class="st">${keys.has(it.key) ? '✓' : '–'}</span>
       <button class="btn small ${recKey === it.key ? 'rec-on' : ''}" data-rk="${esc(it.key)}">${recKey === it.key ? '■ Stopp' : '● Aufnehmen'}</button>
       <button class="btn sec small" data-pk="${esc(it.key)}" ${keys.has(it.key) ? '' : 'disabled'}>▶</button>
       <button class="btn sec small" data-tk="${i}">🤖</button>
@@ -956,7 +978,7 @@ PTAB.rec = async () => {
   $$('[data-rk]').forEach(b => b.addEventListener('click', () => toggleRec(b.dataset.rk)));
   $$('[data-pk]').forEach(b => b.addEventListener('click', async () => { const blob = await ADB.get(b.dataset.pk); if(blob){ stopAudio(); audioEl = new Audio(URL.createObjectURL(blob)); audioEl.play(); } }));
   $$('[data-tk]').forEach(b => b.addEventListener('click', () => speak(items[+b.dataset.tk].say)));
-  $$('[data-dk]').forEach(b => b.addEventListener('click', async () => { await ADB.del(b.dataset.dk); PTAB.rec(); }));
+  $$('[data-dk]').forEach(b => b.addEventListener('click', async () => { await ADB.del(b.dataset.dk); await refreshRecKeys(); PTAB.rec(); }));
 };
 async function toggleRec(key){
   if(recorder && recorder.state === 'recording'){ recorder.stop(); return; }
@@ -969,6 +991,7 @@ async function toggleRec(key){
     recorder.onstop = async () => {
       const blob = new Blob(chunks, { type: recorder.mimeType || mime || 'audio/mp4' });
       try { await ADB.put(recKey, blob); } catch(e){ toast('Speichern fehlgeschlagen'); }
+      await refreshRecKeys();
       recKey = null; recStream.getTracks().forEach(t => t.stop()); recStream = null; PTAB.rec();
     };
     recorder.start(); PTAB.rec();
