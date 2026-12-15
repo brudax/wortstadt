@@ -135,7 +135,7 @@ th{color:var(--muted);font-weight:600}
 
 <script>
 'use strict';
-const APP_VERSION = '1.0.2';
+const APP_VERSION = '1.0.3';
 const STORE_KEY = 'wortstadt.v1';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
@@ -904,7 +904,7 @@ PTAB.text = () => {
       <div class="row"><button class="btn" id="tn">Weiter</button></div></div>
     <div class="card"><h2>Alle Texte</h2><table><tr><th>Diktat</th><th>Titel</th><th>Wörter</th><th></th></tr>
       ${data.weeks.slice().sort((a,b) => b.date.localeCompare(a.date)).map(w => `<tr><td>${esc(w.date)}</td><td>${esc(w.title)}${w.id === data.cur ? ' <b>(aktuell)</b>' : ''}</td><td>${weekWords(w.id).length}</td><td>${w.id !== data.cur ? `<button class="btn sec small" data-cur="${w.id}">aktuell</button>` : ''}</td></tr>`).join('')}</table></div>`;
-  if(wk) $('#te').addEventListener('click', () => { draft = JSON.parse(JSON.stringify(wk)); draft.words = weekWords(wk.id).filter(k => k.src === 'text').map(k => k.w); draft.editing = true; editDraft(); });
+  if(wk) $('#te').addEventListener('click', () => { draft = JSON.parse(JSON.stringify(wk)); draft.words = weekWords(wk.id).filter(k => k.src === 'text').map(k => k.w); draft.extra = weekWords(wk.id).filter(k => k.src === 'eigen').map(k => k.w); draft.editing = true; editDraft(); });
   $('#tn').addEventListener('click', () => {
     const raw = $('#traw').value; if(!raw.trim()){ toast('Bitte zuerst Text einfügen'); return; }
     const p = parseRaw(raw);
@@ -917,6 +917,7 @@ PTAB.text = () => {
 };
 function editDraft(){
   const el = $('#pt'), d = draft;
+  if(!d.extra) d.extra = [];
   const usedText = () => d.use.map(u => d.paras[u]).filter(Boolean).join(' ');
   const cand = [...new Set(tokens(usedText()))];
   el.innerHTML = `<div class="card"><h2>${d.editing ? 'Text bearbeiten' : 'Neuer Text'}</h2>
@@ -925,9 +926,12 @@ function editDraft(){
     <h3>Wortgruppen fürs Diktat <span class="muted">(eine pro Zeile; Satzzeichen bleiben dran)</span></h3>
     <textarea id="dg" style="min-height:200px">${esc(d.groups.join('\n'))}</textarea>
     <div class="row"><button class="btn sec small" id="dga">Automatisch neu aufteilen</button><button class="btn sec small" id="dgh">🔊 Probe hören</button></div>
-    <h3>Übungswörter <span class="muted">(antippen zum Aus-/Abwählen, Vorschlag ist markiert)</span></h3>
+    <h3>Übungswörter aus dem Text <span class="muted">(antippen zum Aus-/Abwählen, Vorschlag ist markiert)</span></h3>
     <div class="chips" id="dw">${cand.map(w => `<button class="chip ${d.words.includes(w)?'on':''}" data-w="${esc(w)}">${esc(w)}</button>`).join('')}</div>
     <p class="muted" id="dwc">${d.words.length} ausgewählt</p>
+    <h3>Eigene Wörter <span class="muted">(stehen nicht im Text, z. B. aus dem Heft oder dem Grundwortschatz; antippen = entfernen)</span></h3>
+    <div class="chips" id="dxw">${d.extra.map(w => `<button class="chip on" data-xw="${esc(w)}">${esc(w)} ✕</button>`).join('') || '<span class="muted">noch keine</span>'}</div>
+    <div class="row"><input type="text" id="dxi" placeholder="Wort (mehrere mit Komma trennen)" autocapitalize="off" autocorrect="off" spellcheck="false"><button class="btn sec small" id="dxa">Hinzufügen</button></div>
     <div class="row"><button class="btn" id="ds">Speichern</button><button class="btn sec" id="dx">Abbrechen</button>${d.editing ? '<button class="btn bad small" id="ddel">Text löschen</button>' : ''}</div></div>`;
   const syncGroups = () => { d.groups = $('#dg').value.split('\n').map(s => s.trim()).filter(Boolean); };
   $('#dt').addEventListener('input', e => d.title = e.target.value);
@@ -937,6 +941,19 @@ function editDraft(){
   $('#dga').addEventListener('click', () => { d.groups = makeGroups(usedText()); $('#dg').value = d.groups.join('\n'); });
   $('#dgh').addEventListener('click', () => { syncGroups(); if(d.groups[0]) speak(spokenGroup(d.groups[0])); });
   $$('#dw [data-w]').forEach(b => b.addEventListener('click', () => { const w = b.dataset.w; d.words = d.words.includes(w) ? d.words.filter(x => x !== w) : d.words.concat(w); b.classList.toggle('on'); $('#dwc').textContent = d.words.length + ' ausgewählt'; }));
+  $$('#dxw [data-xw]').forEach(b => b.addEventListener('click', () => { d.extra = d.extra.filter(x => x !== b.dataset.xw); editDraft(); }));
+  const addExtra = () => {
+    const raw = $('#dxi').value; const msgs = [];
+    raw.split(/[,;\n]+/).map(x => x.trim().replace(/^[^A-Za-zÄÖÜäöüß]+|[^A-Za-zÄÖÜäöüß]+$/g, '')).filter(Boolean).forEach(x => {
+      if(cand.includes(x)){ if(!d.words.includes(x)) d.words.push(x); msgs.push(x + ': steht im Text, ausgewählt'); return; }
+      const k = data.kartei[x];
+      if(k && k.week !== d.id){ msgs.push(x + ': schon in der Kartei'); return; }
+      if(!d.extra.includes(x)) d.extra.push(x);
+    });
+    editDraft(); if(msgs.length) toast(msgs.join(' · '));
+  };
+  $('#dxa').addEventListener('click', addExtra);
+  $('#dxi').addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); addExtra(); } });
   $('#dx').addEventListener('click', () => { draft = null; PTAB.text(); });
   if($('#ddel')) $('#ddel').addEventListener('click', () => {
     if(!confirm('Diesen Text und seine Wörter wirklich löschen?')) return;
@@ -953,7 +970,8 @@ function editDraft(){
     if(i >= 0) data.weeks[i] = w; else data.weeks.push(w);
     // Wörter: neue hinzufügen, abgewählte Textwörter entfernen (Fehlerwörter bleiben)
     d.words.forEach(x => addWord(x, w.id, 'text'));
-    Object.keys(data.kartei).forEach(k => { const it = data.kartei[k]; if(it.week === w.id && it.src === 'text' && !d.words.includes(k)) delete data.kartei[k]; });
+    d.extra.forEach(x => addWord(x, w.id, 'eigen'));
+    Object.keys(data.kartei).forEach(k => { const it = data.kartei[k]; if(it.week === w.id && ((it.src === 'text' && !d.words.includes(k)) || (it.src === 'eigen' && !d.extra.includes(k)))) delete data.kartei[k]; });
     data.cur = w.id; draft = null; save(); toast('Gespeichert'); RENDER.parent('rec');
   });
 }
@@ -1006,7 +1024,7 @@ PTAB.stat = () => {
   const errTop = Object.entries(data.errs).sort((a,b) => b[1]-a[1]).slice(0, 20);
   el.innerHTML = `<div class="card"><h2>Wörter: ${wk ? esc(wk.title) : '–'}</h2>
     <table><tr><th>Wort</th><th>Fach</th><th>richtig / falsch</th><th>Herkunft</th><th>Silben</th></tr>
-    ${ws.map(k => `<tr><td>${esc(k.w)}</td><td>${k.box}${k.box>=3?' ✓':''}</td><td>${k.c} / ${k.wr}</td><td>${k.src === 'fehler' ? 'Fehlerwort' : 'Text'}</td><td><button class="btn sec small" data-sy="${esc(k.w)}">${esc(syllables(k.w).join('-'))}</button></td></tr>`).join('')}</table>
+    ${ws.map(k => `<tr><td>${esc(k.w)}</td><td>${k.box}${k.box>=3?' ✓':''}</td><td>${k.c} / ${k.wr}</td><td>${k.src === 'fehler' ? 'Fehlerwort' : k.src === 'eigen' ? 'eigenes' : 'Text'}</td><td><button class="btn sec small" data-sy="${esc(k.w)}">${esc(syllables(k.w).join('-'))}</button></td></tr>`).join('')}</table>
     <p class="muted">Fach 3 und mehr = sicher, Fenster leuchtet hell. Ein Wort steigt höchstens einmal pro Tag. Silben antippen zum Korrigieren.</p></div>
     <div class="card"><h2>Letzte Einheiten</h2><table><tr><th>Datum</th><th>Übung</th><th>Ergebnis</th></tr>
     ${data.units.slice(-25).reverse().map(u => `<tr><td>${esc(u.d)}</td><td>${NAMES[u.type] || u.type}</td><td>${u.n ? `${u.ok}/${u.n}` : '–'}</td></tr>`).join('')}</table></div>
