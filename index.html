@@ -88,6 +88,17 @@ label.sw{display:flex;align-items:center;justify-content:space-between;gap:12px;
 .syl{display:inline-block;position:relative;padding:0 3px 18px}
 .syl svg{position:absolute;left:0;bottom:0;width:100%;height:16px;overflow:visible}
 .syl.hl{color:var(--pri)}
+.king{position:relative;color:#d9822b}
+.king::before{content:'👑';position:absolute;left:50%;top:-.55em;transform:translateX(-50%);font-size:.42em;line-height:1}
+.strats{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:6px 0 10px}
+.strats svg{width:46px;height:46px;border-radius:6px}
+.stratpick{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:8px;margin:10px 0}
+.stratpick button{display:flex;align-items:center;gap:8px;border:2px solid #dfe1ee;background:#fff;border-radius:12px;padding:6px;font:inherit;font-size:14px;text-align:left;cursor:pointer}
+.stratpick button.on{border-color:var(--pri);background:#eef0ff}
+.stratpick svg{width:36px;height:36px;border-radius:5px;flex:none}
+.stcell svg{width:26px;height:26px;border-radius:4px;vertical-align:middle;margin-right:2px}
+.hint{text-align:center;color:var(--muted, #667);font-size:18px;margin:4px 0 0}
+.extra h3{margin:18px 0 8px}
 .drum{display:block;margin:12px auto;width:150px;height:150px;border-radius:50%;border:0;background:radial-gradient(circle at 50% 40%,#ffd36b,#e09a1d);box-shadow:0 8px 0 #a86a07, inset 0 -6px 0 rgba(0,0,0,.12);font:inherit;font-size:22px;font-weight:800;color:#5a3400;touch-action:manipulation}
 .drum:active{transform:translateY(5px);box-shadow:0 3px 0 #a86a07}
 .dots{text-align:center;font-size:30px;min-height:40px;letter-spacing:6px;color:#e09a1d}
@@ -135,7 +146,7 @@ th{color:var(--muted);font-weight:600}
 
 <script>
 'use strict';
-const APP_VERSION = '1.0.4';
+const APP_VERSION = '1.1.0';
 const STORE_KEY = 'wortstadt.v1';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
@@ -152,7 +163,7 @@ const CONTENT = {
   praise: ['Super!','Klasse!','Richtig!','Stark!','Genau so!','Prima!'],
   praiseName: ['Super, {name}!','Klasse, {name}!','Genau so, {name}!'],
   punctWords: { ',':'Komma', '.':'Punkt', '?':'Fragezeichen', '!':'Ausrufezeichen', ':':'Doppelpunkt', ';':'Semikolon' },
-  coins: { listen:1, copy:2, words:2, drum:1, dictate:3, paper:3, bonus:1 },
+  coins: { listen:1, copy:2, words:2, drum:1, dictate:3, paper:3, extra:2, bonus:1 },
   // Beispieltext: Text der Woche zum 16.12.2026
   firstWeek: {
     id:'w20261216', title:'Der Weihnachtsbaum', date:'2026-12-16',
@@ -166,6 +177,38 @@ const CONTENT = {
   },
   sylOverride: { 'Familien':'Fa-mi-li-en', 'Familie':'Fa-mi-li-e' }
 };
+
+/* Rechtschreibstrategien der Schule (Heftchen "Unsere Rechtschreibstrategien") */
+const ST = (bg, inner) => `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><rect width="100" height="100" fill="${bg}"/><g fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">${inner}</g></svg>`;
+const STRAT = {
+  schwingen: { name:'Schwingen', icon: ST('#93a034', '<path d="M14 40 Q26 28 38 36 Q50 28 60 40 Q37 58 14 40Z"/><path d="M14 40 H60"/><path d="M72 20 C92 18 94 46 82 54 C76 58 80 70 70 70"/><path d="M78 34 C82 38 80 44 76 46"/><path d="M16 76 Q25 88 34 76"/><path d="M38 76 Q47 88 56 76"/><path d="M60 76 Q69 88 78 76"/>') },
+  gross:     { name:'Groß/klein', icon: ST('#a26ca8', '<path d="M14 66 L26 32 L38 66 M19 54 H33"/><path d="M47 44 Q47 34 55 34 Q63 34 61 44 Q59 50 54 52 V56"/><circle cx="54" cy="64" r="1.5"/><path d="M84 50 Q84 44 76 44 Q68 44 68 54 Q68 66 76 66 Q84 66 84 58 V44 M84 58 V66"/>') },
+  weiter:    { name:'Weiterschwingen', icon: ST('#e5a03a', '<path d="M18 34 Q18 76 36 76 Q50 76 50 46 V40 H82"/><path d="M72 30 L82 40 L72 50"/>') },
+  bausteine: { name:'Wortbausteine', icon: ST('#1c5aa8', '<rect x="38" y="28" width="24" height="36"/><rect x="14" y="44" width="24" height="20"/><rect x="62" y="44" width="24" height="20"/><path d="M10 72 H90"/>') },
+  ableiten:  { name:'Ableiten', icon: ST('#3e8a74', '<path d="M42 14 V50 L60 40 V82"/><path d="M50 72 L60 84 L70 72"/>') },
+  merk:      { name:'Merkwort', icon: ST('#bf2c3a', '<path d="M24 78 V24 L50 60 L76 24 V78" stroke-width="8"/>') },
+  buch:      { name:'Nachschlagen', icon: ST('#c62a55', '<rect x="38" y="16" width="30" height="40" transform="rotate(-14 53 36)"/><path d="M47 26 H59" transform="rotate(-14 53 36)"/><path d="M28 48 L34 74 L66 66"/><path d="M24 58 L30 84 L62 76"/>') }
+};
+const stratHTML = list => (list && list.length) ? `<div class="strats">${list.filter(id => STRAT[id]).map(id => `<span title="${STRAT[id].name}">${STRAT[id].icon}</span>`).join('')}</div>` : '';
+
+/* Extra-Lektionen (unabhängig vom Text der Woche) */
+const EXTRA = {
+  bl: { id:'x-bl', title:'Bundesländer', name:'Bundesländer und Hauptstädte', ic:'🗺️',
+    pairs: [['Baden-Württemberg','Stuttgart'],['Bayern','München'],['Berlin','Berlin'],['Brandenburg','Potsdam'],['Bremen','Bremen'],['Hamburg','Hamburg'],['Hessen','Wiesbaden'],['Mecklenburg-Vorpommern','Schwerin'],['Niedersachsen','Hannover'],['Nordrhein-Westfalen','Düsseldorf'],['Rheinland-Pfalz','Mainz'],['Saarland','Saarbrücken'],['Sachsen','Dresden'],['Sachsen-Anhalt','Magdeburg'],['Schleswig-Holstein','Kiel'],['Thüringen','Erfurt']] }
+};
+function extraHint(L, w){
+  const pr = L.pairs.find(p => p[0] === w || p[1] === w); if(!pr) return '';
+  if(pr[0] === pr[1]) return 'Bundesland und Hauptstadt';
+  return pr[0] === w ? `Bundesland · Hauptstadt: ${pr[1]}` : `Hauptstadt von ${pr[0]}`;
+}
+function extraWords(L){ return [...new Set(L.pairs.flat())]; }
+function ensureExtra(L){ extraWords(L).forEach(w => { if(!data.kartei[w]){ addWord(w, L.id, 'extra'); data.kartei[w].hint = extraHint(L, w); } }); }
+function extraRound(L){
+  // 4 Paare (Land + Hauptstadt) mit dem niedrigsten Stand; fällige zuerst
+  const score = w => { const k = data.kartei[w]; if(!k || k.week !== L.id) return 99; return k.box * 2 + (isDue(k) ? 0 : 5) + (k.last ? 0 : -1); };
+  const pairs = shuffle(L.pairs).map(p => ({ p, sc: Math.min(score(p[0]), score(p[1])) + Math.random() })).sort((a,b) => a.sc - b.sc).slice(0, 4);
+  return pairs.flatMap(x => [...new Set(x.p)]).filter(w => data.kartei[w] && data.kartei[w].week === L.id);
+}
 
 /* =========================================================
    2. Speicher
@@ -403,7 +446,7 @@ function keyboard(el, opts){
       return `<button data-k="${esc(k)}">${esc(up && k !== 'ß' ? k.toUpperCase() : k)}</button>`;
     }).join('') + '</div>').join('') +
     (opts.punct ? `<div class="r">${[',','.','?','!',':'].map(p => `<button data-k="${p}">${p}</button>`).join('')}<button class="wide" data-k="space">Leertaste</button><button class="mid ok" data-k="ok">✓</button></div>`
-                : `<div class="r"><button class="wide" data-k="space">Leertaste</button><button class="mid ok" data-k="ok">✓</button></div>`) + '</div>';
+                : `<div class="r">${opts.hyphen ? '<button data-k="-">-</button>' : ''}<button class="wide" data-k="space">Leertaste</button><button class="mid ok" data-k="ok">✓</button></div>`) + '</div>';
     el.querySelectorAll('[data-k]').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); press(b.dataset.k); }));
   }
   function press(k){
@@ -455,6 +498,16 @@ function wrongWords(typed, target){
 }
 const progHTML = (i, n) => `<div class="prog"><i style="width:${Math.round(100*i/Math.max(1,n))}%"></i></div>`;
 function praise(){ const n = (data.settings.childName||'').trim(); return n && Math.random() < 0.35 ? CONTENT.praiseName[Math.floor(Math.random()*CONTENT.praiseName.length)].replace('{name}', n) : CONTENT.praise[Math.floor(Math.random()*CONTENT.praise.length)]; }
+function kingHTML(syl){
+  // "Jede Silbe hat einen König": erster Vokal (bzw. Zwielaut) der Silbe bekommt die Krone
+  const l = syl.toLowerCase();
+  for(let i=0;i<l.length;i++){ const n = NUC.find(x => l.startsWith(x, i)); if(n) return esc(syl.slice(0,i)) + `<span class="king">${esc(syl.substr(i, n.length))}</span>` + esc(syl.slice(i + n.length)); }
+  return esc(syl);
+}
+function wordChars(w){
+  // Buchstaben einzeln antippbar; Umbruch nur nach Bindestrich (Rheinland-|Pfalz)
+  let j = 0; return w.split(/(?<=-)/).map(part => `<span style="white-space:nowrap">${[...part].map(c => `<span class="ch" data-j="${j++}">${esc(c)}</span>`).join('')}</span>`).join('<wbr>');
+}
 function bowSvg(){ return '<svg viewBox="0 0 100 16" preserveAspectRatio="none"><path d="M6 2 Q50 22 94 2" fill="none" stroke="#2e3480" stroke-width="5" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>'; }
 
 /* =========================================================
@@ -548,6 +601,10 @@ RENDER.home = () => {
     </div>
     ${!data.settings.childName ? '<p class="muted">Tipp für Eltern: Im Elternbereich den Namen eintragen.</p>' : ''}
     <div class="grid">${STEPS.map(s => `<button class="tile ${tip && tip.id === s.id ? 'tip' : ''} ${!wk && !['city','game'].includes(s.id) ? 'dim' : ''}" data-go="${s.id}"><span class="ic">${s.ic}</span><b>${esc(s.name)}</b><span>${esc(s.sub)}</span></button>`).join('')}</div>`;
+  const xs = Object.entries(EXTRA).map(([key, L]) => { const ws = extraWords(L).map(w => data.kartei[w]).filter(k => k && k.week === L.id); const lit = ws.filter(k => k.box >= 3).length;
+    return `<button class="tile" data-x="${key}"><span class="ic">${L.ic}</span><b>${esc(L.name)}</b><span>${ws.length ? `${lit} von ${extraWords(L).length} leuchten` : 'Extra-Lektion: richtig schreiben'}</span></button>`; }).join('');
+  main.insertAdjacentHTML('beforeend', `<div class="extra"><h3>Extra-Lektionen</h3><div class="grid">${xs}</div></div>`);
+  $$('[data-x]').forEach(b => b.addEventListener('click', () => go('extra', b.dataset.x)));
   if(!wk) $$('.tile.dim').forEach(b => b.removeAttribute('data-go'));
 };
 
@@ -597,32 +654,42 @@ RENDER.copy = () => {
 };
 
 /* ---------- Wörter üben ---------- */
-RENDER.words = () => {
-  const wk = curWeek(); if(!wk) return go('home');
-  const cur = weekWords(wk.id);
-  const curSorted = cur.slice().sort((a,b) => a.box - b.box || (b.src === 'fehler') - (a.src === 'fehler'));
-  const old = Object.values(data.kartei).filter(k => k.week !== wk.id && isDue(k)).sort((a,b) => a.box - b.box).slice(0, 3);
-  let queue = shuffle(curSorted.slice(0, 10)).concat(shuffle(old)).map(k => ({ w: k.w, retry: false }));
+RENDER.extra = (key) => RENDER.words(key || 'bl');
+RENDER.words = (lessonKey) => {
+  const L = lessonKey ? EXTRA[lessonKey] : null;
+  const wk = curWeek(); if(!wk && !L) return go('home');
+  let queue;
+  if(L){ ensureExtra(L); save(); queue = extraRound(L).map(w => ({ w, retry: false })); }
+  else {
+    const cur = weekWords(wk.id);
+    const curSorted = cur.slice().sort((a,b) => a.box - b.box || (b.src === 'fehler') - (a.src === 'fehler'));
+    const old = Object.values(data.kartei).filter(k => k.week !== wk.id && k.src !== 'extra' && k.last && isDue(k)).sort((a,b) => a.box - b.box).slice(0, 3);
+    queue = shuffle(curSorted.slice(0, 10)).concat(shuffle(old)).map(k => ({ w: k.w, retry: false }));
+  }
+  const H2 = L ? `${L.ic} ${esc(L.name)}` : '🔤 Wörter üben';
   if(!queue.length){ main.innerHTML = '<div class="card"><h2>🔤 Wörter üben</h2><p>Noch keine Übungswörter. Ein Erwachsener kann sie im Elternbereich auswählen.</p><button class="btn" data-go="home">Zurück</button></div>'; return; }
   const total = queue.length; let done = 0, ok = 0, idx = 0, phase, typed = '', kb = null;
   const firstTry = {};
   function next(){
     if(idx >= queue.length){
       save();
-      const r = finishUnit('words', total, ok);
-      main.innerHTML = resultCard('Wörter geübt!', total, ok, r.c); return;
+      const r = finishUnit(L ? 'extra' : 'words', total, ok);
+      main.innerHTML = resultCard(L ? 'Runde geschafft!' : 'Wörter geübt!', total, ok, r.c, L ? `<div class="row c"><button class="btn" id="xr">Noch eine Runde</button></div>` : '');
+      if(L) $('#xr').addEventListener('click', () => go('extra', lessonKey));
+      return;
     }
     const it = queue[idx], k = data.kartei[it.w];
     phase = (!it.retry && k && k.box >= 2) ? 'type' : 'look';
     draw(); sayWord(it.w);
   }
   function draw(){
-    const it = queue[idx], w = it.w;
-    main.innerHTML = `<div class="card"><h2>🔤 Wörter üben</h2>${progHTML(done, total)}
-      ${phase === 'look' ? `<p class="muted">Schau genau hin. Tippe die Aufpass-Stellen an, dann merken.</p>
-        <div class="word" id="ww">${[...w].map((c,j) => `<span class="ch" data-j="${j}">${esc(c)}</span>`).join('')}</div>
+    const it = queue[idx], w = it.w, kk = data.kartei[w] || {};
+    const hint = kk.hint ? `<p class="hint">${esc(kk.hint)}</p>` : '';
+    main.innerHTML = `<div class="card"><h2>${H2}</h2>${progHTML(done, total)}
+      ${phase === 'look' ? `<p class="muted">Schau genau hin. Tippe die Aufpass-Stellen an, dann merken.</p>${hint}
+        <div class="word" id="ww" ${w.length > 12 ? 'style="font-size:min(48px,8vw)"' : ''}>${wordChars(w)}</div>${stratHTML(kk.st)}
         <div class="row c"><button class="btn sec" id="wh">🔊</button><button class="btn" id="wn">Gemerkt</button></div>`
-      : `<p class="muted">${it.retry ? 'Noch einmal: ' : ''}Hör zu und schreib das Wort.</p>
+      : `<p class="muted">${it.retry ? 'Noch einmal: ' : ''}Hör zu und schreib das Wort.</p>${hint}
         <div class="row c"><button class="btn sec" id="wh">🔊 Wort hören</button></div>
         <div class="out" id="wo"></div><div class="fb" id="wf"></div><div id="wc"></div><div id="wk"></div>`}</div>`;
     $('#wh').addEventListener('click', () => sayWord(w));
@@ -630,7 +697,7 @@ RENDER.words = () => {
       $$('#ww .ch').forEach(c => c.addEventListener('click', () => c.classList.toggle('ap')));
       $('#wn').addEventListener('click', () => { phase = 'type'; draw(); });
     } else {
-      kb = keyboard($('#wk'), { punct:false, onChange: t => { typed = t; $('#wo').innerHTML = esc(t) + '<span class="cur"></span>'; }, onSubmit: check });
+      kb = keyboard($('#wk'), { punct:false, hyphen: w.includes('-') || !!L, onChange: t => { typed = t; $('#wo').innerHTML = esc(t) + '<span class="cur"></span>'; }, onSubmit: check });
     }
   }
   function check(t){
@@ -640,7 +707,7 @@ RENDER.words = () => {
     if(good){ $('#wf').className = 'fb ok'; $('#wf').textContent = praise(); $('#wo').innerHTML = `<span style="color:var(--good)">${esc(w)}</span>`; beep(780,.15); setTimeout(() => { idx++; next(); }, 1100); }
     else {
       $('#wf').className = 'fb no'; $('#wf').textContent = 'Fast! Vergleiche:'; $('#wo').style.display = 'none';
-      $('#wc').innerHTML = cmpHTML(t, w) + '<div class="row c"><button class="btn" id="wgo">Weiter</button></div>';
+      $('#wc').innerHTML = cmpHTML(t, w) + stratHTML((data.kartei[w] || {}).st) + '<div class="row c"><button class="btn" id="wgo">Weiter</button></div>';
       if(!it.retry) queue.splice(Math.min(queue.length, idx + 3), 0, { w, retry: true });
       $('#wgo').addEventListener('click', () => { idx++; next(); });
     }
@@ -658,10 +725,10 @@ RENDER.drum = () => {
   function draw(){
     if(i >= list.length){ const r = finishUnit('drum', list.length, ok); main.innerHTML = resultCard('Getrommelt!', list.length, ok, r.c); return; }
     const w = list[i], s = syllables(w);
-    main.innerHTML = `<div class="card"><h2>🥁 Silbentrommel</h2>${progHTML(i, list.length)}
+    main.innerHTML = `<div class="card"><h2>🥁 Silbentrommel</h2>${progHTML(i, list.length)}${shown ? stratHTML(['schwingen']) : ''}
       <p class="muted">Hör das Wort, sprich es in Silben und trommle für jede Silbe einmal. Dann „Fertig“.</p>
       <div class="row c"><button class="btn sec small" id="dh">🔊 Wort hören</button></div>
-      <div class="word" id="dw">${shown ? s.map((x,j) => `<span class="syl" data-j="${j}">${esc(x)}${bowSvg()}</span>`).join('') : '<span class="muted" style="font-size:20px">?</span>'}</div>
+      <div class="word" id="dw">${shown ? s.map((x,j) => `<span class="syl" data-j="${j}">${kingHTML(x)}${bowSvg()}</span>`).join('') : '<span class="muted" style="font-size:20px">?</span>'}</div>
       <div class="dots">${'●'.repeat(taps)}</div>
       ${shown ? `<div class="fb ${taps === s.length ? 'ok' : 'no'}">${taps === s.length ? praise() : `Es sind ${s.length} Silbe${s.length>1?'n':''}.`}</div><div class="row c"><button class="btn" id="dn">Weiter</button></div>`
         : `<button class="drum" id="dd">BUMM</button><div class="row c"><button class="btn" id="df">Fertig</button><button class="btn sec small" id="dr">Nochmal</button></div>`}</div>`;
@@ -757,13 +824,14 @@ RENDER.paper = () => {
 
 /* ---------- Stadt ---------- */
 RENDER.city = () => {
-  const weeks = data.weeks.slice().sort((a,b) => a.date.localeCompare(b.date));
+  const weeks = data.weeks.slice().sort((a,b) => a.date.localeCompare(b.date))
+    .concat(Object.values(EXTRA).filter(L => weekWords(L.id).length).map(L => ({ id: L.id, title: L.title, date: '9999' })));
   const COL = ['#262a55','#5a4a2a','#b28a2c','#ffd34d'];
   const g = []; let x = 30; const H = 360, base = 330; const winMap = [];
   g.push('<rect x="0" y="0" width="WIDTH" height="360" fill="url(#sky)"/>');
   weeks.forEach((wk, wi) => {
     const ws = weekWords(wk.id).sort((a,b) => a.w.localeCompare(b.w));
-    const cols = Math.max(2, Math.min(4, Math.ceil(Math.sqrt(ws.length || 4))));
+    const cols = Math.max(2, Math.min(6, Math.ceil(Math.sqrt(ws.length || 4))));
     const rows = Math.max(2, Math.ceil(Math.max(ws.length, 4) / cols));
     const w = 26 + cols * 28, h = 40 + rows * 36;
     const top = base - h, spitz = wi % 2 === 0;
@@ -1004,13 +1072,14 @@ PTAB.rec = async () => {
   const wk = curWeek(), el = $('#pt'); if(!wk){ el.innerHTML = '<div class="card">Noch kein Text.</div>'; return; }
   const items = wk.groups.map((g,i) => ({ key: recKeyG(wk.id, i), label: g, say: spokenGroup(g) }))
     .concat(weekWords(wk.id).map(k => ({ key: recKeyW(wk.id, k.w), label: k.w, say: k.w })))
-    .concat(weekWords(wk.id).map(k => ({ key: recKeyS(wk.id, k.w), label: syllables(k.w).join(' – '), say: syllables(k.w).join(', '), syl: true })));
+    .concat(weekWords(wk.id).map(k => ({ key: recKeyS(wk.id, k.w), label: syllables(k.w).join(' – '), say: syllables(k.w).join(', '), syl: true })))
+    .concat(Object.values(EXTRA).flatMap(L => weekWords(L.id).map(k => ({ key: recKeyW(L.id, k.w), label: k.w, say: k.w, xl: L }))));
   await refreshRecKeys(); const keys = recKeys;
-  const firstSyl = items.findIndex(it => it.syl);
+  const firstSyl = items.findIndex(it => it.syl), firstX = items.findIndex(it => it.xl);
   el.innerHTML = `<div class="card"><h2>Einsprechen: ${esc(wk.title)}</h2>
     <p class="muted">Optional. Eingesprochene Teile ersetzen die Computerstimme. Satzzeichen bitte mitsprechen („… Wohnzimmer Punkt“). Ohne Aufnahme spricht Anna. Silben ändern: Fortschritt → Silben.</p>
     ${!window.MediaRecorder ? '<p class="muted">Aufnahme wird auf diesem Gerät nicht unterstützt.</p>' : ''}
-    ${items.map((it, i) => `<div class="rec"><span class="t">${i === wk.groups.length ? '<b>Wörter:</b> ' : ''}${i === firstSyl ? '<b>Silben (für die Trommel, deutlich getrennt sprechen):</b> ' : ''}${esc(it.label)}</span><span class="st">${keys.has(it.key) ? '✓' : '–'}</span>
+    ${items.map((it, i) => `<div class="rec"><span class="t">${i === wk.groups.length ? '<b>Wörter:</b> ' : ''}${i === firstSyl ? '<b>Silben (für die Trommel, deutlich getrennt sprechen):</b> ' : ''}${i === firstX ? `<b>Extra: ${esc(it.xl.name)}</b> (erscheint, sobald die Lektion einmal geöffnet wurde): ` : ''}${esc(it.label)}</span><span class="st">${keys.has(it.key) ? '✓' : '–'}</span>
       <button class="btn small ${recKey === it.key ? 'rec-on' : ''}" data-rk="${esc(it.key)}">${recKey === it.key ? '■ Stopp' : '● Aufnehmen'}</button>
       <button class="btn sec small" data-pk="${esc(it.key)}" ${keys.has(it.key) ? '' : 'disabled'}>▶</button>
       <button class="btn sec small" data-tk="${i}">🤖</button>
@@ -1040,17 +1109,28 @@ async function toggleRec(key){
 /* --- Fortschritt --- */
 PTAB.stat = () => {
   const el = $('#pt');
-  const NAMES = { listen:'Anhören', copy:'Abschreiben', words:'Wörter üben', drum:'Silbentrommel', dictate:'Satzdiktat', paper:'Papierdiktat' };
+  const NAMES = { listen:'Anhören', copy:'Abschreiben', words:'Wörter üben', drum:'Silbentrommel', dictate:'Satzdiktat', paper:'Papierdiktat', extra:'Extra-Lektion' };
+  const stCell = k => `<td class="stcell"><button class="btn sec small" data-st="${esc(k.w)}">${(k.st || []).map(id => STRAT[id] ? STRAT[id].icon : '').join('') || 'wählen'}</button></td>`;
   const wk = curWeek();
   const ws = wk ? weekWords(wk.id).sort((a,b) => a.box - b.box) : [];
   const errTop = Object.entries(data.errs).sort((a,b) => b[1]-a[1]).slice(0, 20);
   el.innerHTML = `<div class="card"><h2>Wörter: ${wk ? esc(wk.title) : '–'}</h2>
-    <table><tr><th>Wort</th><th>Fach</th><th>richtig / falsch</th><th>Herkunft</th><th>Silben</th></tr>
-    ${ws.map(k => `<tr><td>${esc(k.w)}</td><td>${k.box}${k.box>=3?' ✓':''}</td><td>${k.c} / ${k.wr}</td><td>${k.src === 'fehler' ? 'Fehlerwort' : k.src === 'eigen' ? 'eigenes' : 'Text'}</td><td><button class="btn sec small" data-sy="${esc(k.w)}">${esc(syllables(k.w).join('-'))}</button></td></tr>`).join('')}</table>
-    <p class="muted">Fach 3 und mehr = sicher, Fenster leuchtet hell. Ein Wort steigt höchstens einmal pro Tag. Silben antippen zum Korrigieren.</p></div>
+    <table><tr><th>Wort</th><th>Fach</th><th>richtig / falsch</th><th>Herkunft</th><th>Silben</th><th>Strategie</th></tr>
+    ${ws.map(k => `<tr><td>${esc(k.w)}</td><td>${k.box}${k.box>=3?' ✓':''}</td><td>${k.c} / ${k.wr}</td><td>${k.src === 'fehler' ? 'Fehlerwort' : k.src === 'eigen' ? 'eigenes' : 'Text'}</td><td><button class="btn sec small" data-sy="${esc(k.w)}">${esc(syllables(k.w).join('-'))}</button></td>${stCell(k)}</tr>`).join('')}</table>
+    <p class="muted">Fach 3 und mehr = sicher, Fenster leuchtet hell. Ein Wort steigt höchstens einmal pro Tag. Silben antippen zum Korrigieren. Strategie antippen: das Symbol aus Claras Strategie-Heft erscheint dann beim Üben unter dem Wort.</p></div>
+    ${Object.values(EXTRA).map(L => { const xw = weekWords(L.id).sort((a,b) => a.box - b.box); return xw.length ? `<div class="card"><h2>${L.ic} ${esc(L.name)}</h2><table><tr><th>Wort</th><th>Fach</th><th>richtig / falsch</th><th>Strategie</th></tr>${xw.map(k => `<tr><td>${esc(k.w)}</td><td>${k.box}${k.box>=3?' ✓':''}</td><td>${k.c} / ${k.wr}</td>${stCell(k)}</tr>`).join('')}</table></div>` : ''; }).join('')}
     <div class="card"><h2>Letzte Einheiten</h2><table><tr><th>Datum</th><th>Übung</th><th>Ergebnis</th></tr>
     ${data.units.slice(-25).reverse().map(u => `<tr><td>${esc(u.d)}</td><td>${NAMES[u.type] || u.type}</td><td>${u.n ? `${u.ok}/${u.n}` : '–'}</td></tr>`).join('')}</table></div>
     <div class="card"><h2>Häufigste Fehlerwörter</h2><p>${errTop.map(([w,n]) => `${esc(w)} (${n})`).join(', ') || '–'}</p></div>`;
+  $$('[data-st]').forEach(b => b.addEventListener('click', () => {
+    const k = data.kartei[b.dataset.st]; if(!k) return; const sel = new Set(k.st || []);
+    const m = modal(`<h3 style="margin-top:0">Strategie für „${esc(k.w)}“</h3><p class="muted">Symbole wie in Claras Heft. Mehrere möglich, keins ist auch in Ordnung.</p>
+      <div class="stratpick">${Object.entries(STRAT).map(([id, S]) => `<button data-sp="${id}" class="${sel.has(id) ? 'on' : ''}">${S.icon}<span>${S.name}</span></button>`).join('')}</div>
+      <div class="row"><button class="btn" id="spok">Speichern</button><button class="btn sec" id="spx">Abbrechen</button></div>`);
+    m.querySelectorAll('[data-sp]').forEach(x => x.addEventListener('click', () => { const id = x.dataset.sp; if(sel.has(id)) sel.delete(id); else sel.add(id); x.classList.toggle('on'); }));
+    m.querySelector('#spok').addEventListener('click', () => { k.st = Object.keys(STRAT).filter(id => sel.has(id)); save(); m.remove(); PTAB.stat(); });
+    m.querySelector('#spx').addEventListener('click', () => m.remove());
+  }));
   $$('[data-sy]').forEach(b => b.addEventListener('click', () => {
     const w = b.dataset.sy;
     const m = modal(`<h3 style="margin-top:0">Silben für „${esc(w)}“</h3><p class="muted">Mit Bindestrich trennen, z. B. Tan-nen-baum</p><input type="text" id="se" value="${esc(syllables(w).join('-'))}"><div class="row"><button class="btn" id="sok">Speichern</button><button class="btn sec" id="sx">Abbrechen</button></div>`);
